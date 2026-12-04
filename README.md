@@ -61,4 +61,9 @@ Deployment helpers default to an offline plan. Live AWS deployment, billable exe
 
 ## License
 
-A code license has not yet been selected. Third-party data rights are separate from the code's license.
+The original project source code is licensed under the
+[MIT License](LICENSE).
+
+Third-party commodity datasets are subject to their
+respective licensing and redistribution restrictions
+and are not covered by this license.
