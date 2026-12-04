@@ -1,5 +1,10 @@
 # Cloud-Based Commodity Market Intelligence
 
+## [View Interactive Dashboard](https://imnaveenks.github.io/cloud-commodity-intelligence/demo/)
+
+Explore commodity price trends, market momentum and historical volatility.
+
+> **Note:** This public demo uses synthetic data. The operational AWS platform and real market datasets remain private.
 A private, serverless data engineering portfolio project that turns monthly FRED/IMF commodity benchmarks into validated, queryable market intelligence.
 
 **Stack:** Python 3.12 · AWS Lambda ARM64 · S3 · Glue Data Catalog · Athena · EventBridge Scheduler · CloudWatch · SQL · HTML/CSS/JavaScript
