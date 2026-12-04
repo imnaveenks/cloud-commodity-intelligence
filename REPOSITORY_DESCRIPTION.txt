@@ -1,0 +1,3 @@
+Private serverless commodity intelligence pipeline using Python, AWS Lambda, S3, Glue and Athena, with validated SQL analytics, scheduling, monitoring and an executive dashboard.
+
+Suggested topics: data-engineering, aws-lambda, amazon-s3, amazon-athena, aws-glue, python, sql, commodity-markets, serverless

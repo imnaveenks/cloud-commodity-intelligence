@@ -1,0 +1,63 @@
+
+[
+    {
+        "name": "Iron Ore",
+        "series_id": "PIORECRUSDM",
+        "category": "Metals",
+        "unit": "USD/metric ton"
+    },
+    {
+        "name": "Copper",
+        "series_id": "PCOPPUSDM",
+        "category": "Metals",
+        "unit": "USD/metric ton"
+    },
+    {
+        "name": "Aluminium",
+        "series_id": "PALUMUSDM",
+        "category": "Metals",
+        "unit": "USD/metric ton"
+    },
+    {
+        "name": "Nickel",
+        "series_id": "PNICKUSDM",
+        "category": "Metals",
+        "unit": "USD/metric ton"
+    },
+    {
+        "name": "Zinc",
+        "series_id": "PZINCUSDM",
+        "category": "Metals",
+        "unit": "USD/metric ton"
+    },
+    {
+        "name": "Lead",
+        "series_id": "PLEADUSDM",
+        "category": "Metals",
+        "unit": "USD/metric ton"
+    },
+    {
+        "name": "Tin",
+        "series_id": "PTINUSDM",
+        "category": "Metals",
+        "unit": "USD/metric ton"
+    },
+    {
+        "name": "Brent Crude Oil",
+        "series_id": "POILBREUSDM",
+        "category": "Energy",
+        "unit": "USD/barrel"
+    },
+    {
+        "name": "US Natural Gas",
+        "series_id": "PNGASUSUSDM",
+        "category": "Energy",
+        "unit": "USD/MMBtu"
+    },
+    {
+        "name": "Australian Coal",
+        "series_id": "PCOALAUUSDM",
+        "category": "Energy",
+        "unit": "USD/metric ton"
+    }
+]

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="960" viewBox="0 0 1400 960" role="img" aria-labelledby="title description">
+<title id="title">Cloud-Based Commodity Market Intelligence Platform architecture</title>
+<desc id="description">Private AWS Sydney pipeline, twice-weekly scheduling, encrypted secrets and snapshots, Glue and Athena analytics, five-day heartbeat and confirmed email alerts, with a private local dashboard.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0 L10 4 L0 8" fill="#537586"/></marker></defs>
+<rect width="1400" height="960" fill="#f3f6f8"/>
+<text x="50" y="55" font-family="Arial,sans-serif" font-size="29" fill="#173440" font-weight="700">Commodity Intelligence · System Architecture</text>
+<text x="50" y="87" font-family="Arial,sans-serif" font-size="17" fill="#526f7d">Private by design · Serverless execution · Reproducible SQL analytics</text>
+<path d="M51 125 H1349 Q1365 125 1365 141 V724 Q1365 740 1349 740 H51 Q35 740 35 724 V550 H365 V365 H35 V141 Q35 125 51 125 Z" fill="#e8f1f4" stroke="#b9d0d9" stroke-width="2"/>
+<text x="57" y="156" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#305563">AWS ACCOUNT · SYDNEY · FREE PLAN</text>
+<rect x="65" y="185" width="280" height="120" rx="10" fill="#fff" stroke="#bfd2da" stroke-width="1.5"/>
+<text x="83" y="214" font-family="Arial,sans-serif" font-size="18" fill="#173440" font-weight="700">EventBridge Scheduler</text>
+<text x="83" y="241" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Monday + Thursday, 08:00 Perth</text>
+<text x="83" y="264" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Scoped invocation role</text>
+<text x="83" y="287" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Three/four days between runs</text>
+<rect x="440" y="185" width="385" height="155" rx="10" fill="#d9f0ed" stroke="#75b8ac" stroke-width="1.5"/>
+<text x="458" y="214" font-family="Arial,sans-serif" font-size="18" fill="#173440" font-weight="700">Lambda · Python 3.12 ARM64</text>
+<text x="458" y="241" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Bronze JSON → Silver Parquet</text>
+<text x="458" y="264" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">32 quality checks → SQL Gold</text>
+<text x="458" y="287" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Isolated /tmp · scoped execution role</text>
+<text x="458" y="310" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">2 GiB RAM · 600-second timeout</text>
+<rect x="930" y="185" width="390" height="120" rx="10" fill="#fff" stroke="#bfd2da" stroke-width="1.5"/>
+<text x="948" y="214" font-family="Arial,sans-serif" font-size="18" fill="#173440" font-weight="700">SSM Parameter Store</text>
+<text x="948" y="241" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Standard SecureString · AWS-managed key</text>
+<text x="948" y="264" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">FRED key decrypted at runtime</text>
+<text x="948" y="287" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">No secret value in code or dashboard</text>
+<rect x="65" y="390" width="280" height="115" rx="10" fill="#fff" stroke="#bfd2da" stroke-width="1.5"/>
+<text x="83" y="419" font-family="Arial,sans-serif" font-size="18" fill="#173440" font-weight="700">FRED / IMF API</text>
+<text x="83" y="446" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Monthly commodity benchmark data</text>
+<text x="83" y="469" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">TLS retrieval · data may revise</text>
+<text x="83" y="492" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">External source · restricted reuse</text>
+<rect x="440" y="390" width="385" height="145" rx="10" fill="#fff" stroke="#8db6c7" stroke-width="1.5"/>
+<text x="458" y="419" font-family="Arial,sans-serif" font-size="18" fill="#173440" font-weight="700">Private S3 snapshots</text>
+<text x="458" y="446" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Bronze · Silver · Gold · validation reports</text>
+<text x="458" y="469" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">SHA-256 checks + conditional creation</text>
+<text x="458" y="492" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Completion manifest published last</text>
+<text x="458" y="515" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">All four public-access blocks enabled</text>
+<rect x="930" y="390" width="390" height="145" rx="10" fill="#fff" stroke="#bfd2da" stroke-width="1.5"/>
+<text x="948" y="419" font-family="Arial,sans-serif" font-size="18" fill="#173440" font-weight="700">CloudWatch + SNS</text>
+<text x="948" y="446" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">14-day logs · seven monitoring alarms</text>
+<text x="948" y="469" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Five-day success window; hourly evaluation</text>
+<text x="948" y="492" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Confirmed email failure delivery</text>
+<text x="948" y="515" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Scheduler delivery failures → encrypted SQS</text>
+<rect x="440" y="600" width="385" height="105" rx="10" fill="#fff" stroke="#bfd2da" stroke-width="1.5"/>
+<text x="458" y="629" font-family="Arial,sans-serif" font-size="18" fill="#173440" font-weight="700">Glue Data Catalog</text>
+<text x="458" y="656" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Two explicit Parquet tables</text>
+<text x="458" y="679" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Only completed run partitions registered</text>
+<rect x="930" y="600" width="390" height="105" rx="10" fill="#fff" stroke="#bfd2da" stroke-width="1.5"/>
+<text x="948" y="629" font-family="Arial,sans-serif" font-size="18" fill="#173440" font-weight="700">Amazon Athena</text>
+<text x="948" y="656" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Engine v3 · one snapshot per query</text>
+<text x="948" y="679" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">100 MiB scan cutoff · encrypted results</text>
+<rect x="65" y="790" width="380" height="125" rx="10" fill="#fff" stroke="#bfd2da" stroke-width="1.5"/>
+<text x="83" y="819" font-family="Arial,sans-serif" font-size="18" fill="#173440" font-weight="700">Private executive dashboard</text>
+<text x="83" y="846" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Saved local snapshot, not public hosting</text>
+<text x="83" y="869" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Shared-baseline indices · MoM / YoY</text>
+<text x="83" y="892" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Units, variability and retrieval timestamp</text>
+<rect x="525" y="790" width="380" height="125" rx="10" fill="#fff" stroke="#bfd2da" stroke-width="1.5"/>
+<text x="543" y="819" font-family="Arial,sans-serif" font-size="18" fill="#173440" font-weight="700">Source and engineering workflow</text>
+<text x="543" y="846" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Hash-locked wheels · synthetic test fixtures</text>
+<text x="543" y="869" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">CloudFormation change-set review</text>
+<text x="543" y="892" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">GitHub-ready source; not published</text>
+<rect x="985" y="790" width="335" height="125" rx="10" fill="#fff" stroke="#bfd2da" stroke-width="1.5"/>
+<text x="1003" y="819" font-family="Arial,sans-serif" font-size="18" fill="#173440" font-weight="700">Operational boundaries</text>
+<text x="1003" y="846" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Keep AWS Free Plan</text>
+<text x="1003" y="869" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Estimated monthly cost below US$3</text>
+<text x="1003" y="892" font-family="Arial,sans-serif" font-size="15" fill="#3c5c6b">Budget alerts are not a hard cap</text>
+<polyline points="345,245 440,245" fill="none" stroke="#537586" stroke-width="2.2" marker-end="url(#arrow)"/>
+<text x="365" y="230" font-family="Arial,sans-serif" font-size="13" fill="#426676">invoke</text>
+<polyline points="930,246 825,246" fill="none" stroke="#537586" stroke-width="2.2" marker-end="url(#arrow)"/>
+<text x="850" y="230" font-family="Arial,sans-serif" font-size="13" fill="#426676">secret</text>
+<polyline points="345,445 390,445 390,305 440,305" fill="none" stroke="#537586" stroke-width="2.2" marker-end="url(#arrow)"/>
+<text x="355" y="362" font-family="Arial,sans-serif" font-size="13" fill="#426676">fetch</text>
+<polyline points="632,340 632,390" fill="none" stroke="#537586" stroke-width="2.2" marker-end="url(#arrow)"/>
+<text x="645" y="370" font-family="Arial,sans-serif" font-size="13" fill="#426676">verified writes</text>
+<polyline points="825,310 875,310 875,440 930,440" fill="none" stroke="#537586" stroke-width="2.2" marker-end="url(#arrow)"/>
+<text x="870" y="352" font-family="Arial,sans-serif" font-size="13" fill="#426676">logs / failures</text>
+<polyline points="632,535 632,600" fill="none" stroke="#537586" stroke-width="2.2" marker-end="url(#arrow)"/>
+<text x="647" y="572" font-family="Arial,sans-serif" font-size="13" fill="#426676">manifest gate</text>
+<polyline points="825,650 930,650" fill="none" stroke="#537586" stroke-width="2.2" marker-end="url(#arrow)"/>
+<text x="852" y="635" font-family="Arial,sans-serif" font-size="13" fill="#426676">catalog</text>
+<polyline points="825,490 865,490 865,680 930,680" fill="none" stroke="#537586" stroke-width="2.2" marker-end="url(#arrow)"/>
+<text x="875" y="553" font-family="Arial,sans-serif" font-size="13" fill="#426676">data</text>
+<polyline points="440,490 400,490 400,760 255,760 255,790" fill="none" stroke="#537586" stroke-width="2.2" marker-end="url(#arrow)"/>
+<text x="72" y="755" font-family="Arial,sans-serif" font-size="13" fill="#426676">private JSON export</text>
+</svg>

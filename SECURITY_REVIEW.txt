@@ -1,0 +1,7 @@
+Essential source readiness review — 4 December 2026
+
+PASS: restricted file/path exclusions; comparison against actual local FRED key literals; common AWS/GitHub token/private-key patterns; personal email, account ARN and filesystem-path checks. No matching sensitive material found.
+
+Workflow inspection: manual dispatch only, read-only contents permission, immutable action pins, no AWS credentials or deployment steps, checkout credential persistence disabled.
+
+Portfolio claims retain prior evidence and limitations. No tests were repeated, infrastructure changed or new features implemented. No repository was published. A static scan is not proof against all possible secrets; review any later additions and Git history before publication. Code license and publication approval remain outstanding.

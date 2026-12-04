@@ -1,0 +1,38 @@
+name: Offline regression
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # reviewed v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # reviewed v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r deployment/requirements-lambda.txt
+      - run: cp config/aws_config.example.json config/aws_config.json
+      - run: python tests/create_fixtures.py --work-dir "$RUNNER_TEMP/commodity-fixtures"
+      - run: python -m unittest discover -s tests -v
+        env:
+          PIPELINE_FIXTURE_ROOT: ${{ runner.temp }}/commodity-fixtures
+          AWS_EC2_METADATA_DISABLED: 'true'
+      - run: node --check dashboard/dist/app.js
+      - run: node --test tests/dashboard.test.js
+  arm64-imports:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # reviewed v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # reviewed v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r deployment/requirements-lambda.txt
+      - run: python -c 'import lambda_function; print(lambda_function.lambda_handler({"action":"healthcheck"}, None))'

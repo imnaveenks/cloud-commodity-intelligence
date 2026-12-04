@@ -1,0 +1,6 @@
+{
+  "bucket_name": "your-private-commodity-bucket",
+  "region": "ap-southeast-2",
+  "profile": "commodity-dev",
+  "prefixes": {"bronze":"bronze", "silver":"silver", "gold":"gold", "reports":"reports"}
+}

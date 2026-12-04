@@ -1,0 +1,1011 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Private commodity platform; twice-weekly refresh with five-day heartbeat",
+  "Parameters": {
+    "DataBucket": {
+      "Type": "String",
+      "Default": "your-private-commodity-bucket"
+    },
+    "ArtifactBucket": {
+      "Type": "String",
+      "Default": "your-private-commodity-bucket"
+    },
+    "ArtifactKey": {
+      "Type": "String",
+      "AllowedPattern": "artifacts/[a-zA-Z0-9./_-]+"
+    },
+    "FredParameterName": {
+      "Type": "String",
+      "Default": "/commodity-intelligence/fred-api-key",
+      "AllowedPattern": "/[a-zA-Z0-9/_-]+"
+    },
+    "AlertEmail": {
+      "Type": "String",
+      "Default": ""
+    },
+    "ScheduleState": {
+      "Type": "String",
+      "Default": "DISABLED",
+      "AllowedValues": [
+        "DISABLED",
+        "ENABLED"
+      ]
+    }
+  },
+  "Conditions": {
+    "HasAlertEmail": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "AlertEmail"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "ScheduleEnabled": {
+      "Fn::Equals": [
+        {
+          "Ref": "ScheduleState"
+        },
+        "ENABLED"
+      ]
+    }
+  },
+  "Resources": {
+    "LogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": "/aws/lambda/commodity-intelligence-pipeline",
+        "RetentionInDays": 14
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    },
+    "Alerts": {
+      "Type": "AWS::SNS::Topic",
+      "Properties": {
+        "TopicName": "commodity-intelligence-alerts"
+      }
+    },
+    "AlertSubscription": {
+      "Type": "AWS::SNS::Subscription",
+      "Properties": {
+        "Protocol": "email",
+        "Endpoint": {
+          "Ref": "AlertEmail"
+        },
+        "TopicArn": {
+          "Ref": "Alerts"
+        }
+      },
+      "Condition": "HasAlertEmail"
+    },
+    "AlertPolicy": {
+      "Type": "AWS::SNS::TopicPolicy",
+      "Properties": {
+        "Topics": [
+          {
+            "Ref": "Alerts"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudwatch.amazonaws.com"
+              },
+              "Action": "sns:Publish",
+              "Resource": {
+                "Ref": "Alerts"
+              },
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  }
+                },
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:commodity-*"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "ScheduleDLQ": {
+      "Type": "AWS::SQS::Queue",
+      "Properties": {
+        "QueueName": "commodity-scheduler-dlq",
+        "SqsManagedSseEnabled": true,
+        "MessageRetentionPeriod": 1209600
+      }
+    },
+    "PipelineRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "PipelineScopedAccess",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/commodity-intelligence-pipeline:*"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetObject",
+                    "s3:PutObject"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/bronze/*"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/silver/*"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/gold/*"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/reports/*"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:ListBucket"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}"
+                    }
+                  ],
+                  "Condition": {
+                    "StringLike": {
+                      "s3:prefix": [
+                        "bronze/*",
+                        "silver/*",
+                        "gold/*",
+                        "reports/*"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "ssm:GetParameter"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${FredParameterName}"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "glue:GetTable",
+                    "glue:GetPartition",
+                    "glue:BatchCreatePartition"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:catalog"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:database/commodity_intelligence"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:table/commodity_intelligence/commodity_silver"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:table/commodity_intelligence/commodity_gold"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "sns:Publish"
+                  ],
+                  "Resource": [
+                    {
+                      "Ref": "Alerts"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Pipeline": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "FunctionName": "commodity-intelligence-pipeline",
+        "Description": "Private FRED commodity Bronze/Silver/Gold pipeline",
+        "Runtime": "python3.12",
+        "Architectures": [
+          "arm64"
+        ],
+        "Handler": "lambda_function.lambda_handler",
+        "Role": {
+          "Fn::GetAtt": [
+            "PipelineRole",
+            "Arn"
+          ]
+        },
+        "MemorySize": 2048,
+        "Timeout": 600,
+        "EphemeralStorage": {
+          "Size": 512
+        },
+        "Code": {
+          "S3Bucket": {
+            "Ref": "ArtifactBucket"
+          },
+          "S3Key": {
+            "Ref": "ArtifactKey"
+          }
+        },
+        "Environment": {
+          "Variables": {
+            "DATA_BUCKET": {
+              "Ref": "DataBucket"
+            },
+            "FRED_API_KEY_PARAMETER": {
+              "Ref": "FredParameterName"
+            },
+            "ENABLE_GOLD": "true",
+            "ENABLE_CATALOG": "true",
+            "GLUE_DATABASE": "commodity_intelligence"
+          }
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "commodity-intelligence"
+          }
+        ]
+      },
+      "DependsOn": [
+        "LogGroup",
+        "SilverTable",
+        "GoldTable"
+      ]
+    },
+    "AsyncConfig": {
+      "Type": "AWS::Lambda::EventInvokeConfig",
+      "Properties": {
+        "FunctionName": {
+          "Ref": "Pipeline"
+        },
+        "Qualifier": "$LATEST",
+        "MaximumRetryAttempts": 0,
+        "MaximumEventAgeInSeconds": 3600,
+        "DestinationConfig": {
+          "OnFailure": {
+            "Destination": {
+              "Ref": "Alerts"
+            }
+          }
+        }
+      }
+    },
+    "ScheduleGroup": {
+      "Type": "AWS::Scheduler::ScheduleGroup",
+      "Properties": {
+        "Name": "commodity-intelligence"
+      }
+    },
+    "SchedulerRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "scheduler.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  }
+                },
+                "ArnEquals": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
+                      "ScheduleGroup",
+                      "Arn"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "InvokeOnlyCommodityPipeline",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "lambda:InvokeFunction"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::GetAtt": [
+                        "Pipeline",
+                        "Arn"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "sqs:SendMessage"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::GetAtt": [
+                        "ScheduleDLQ",
+                        "Arn"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Schedule": {
+      "Type": "AWS::Scheduler::Schedule",
+      "Properties": {
+        "Name": "commodity-daily-perth",
+        "GroupName": {
+          "Ref": "ScheduleGroup"
+        },
+        "Description": "Monthly-source refresh on Monday and Thursday at 08:00 Perth",
+        "ScheduleExpression": "cron(0 8 ? * MON,THU *)",
+        "ScheduleExpressionTimezone": "Australia/Perth",
+        "FlexibleTimeWindow": {
+          "Mode": "OFF"
+        },
+        "State": {
+          "Ref": "ScheduleState"
+        },
+        "Target": {
+          "Arn": {
+            "Fn::GetAtt": [
+              "Pipeline",
+              "Arn"
+            ]
+          },
+          "RoleArn": {
+            "Fn::GetAtt": [
+              "SchedulerRole",
+              "Arn"
+            ]
+          },
+          "Input": "{\"trigger\": \"scheduler\", \"scheduled_time\": \"<aws.scheduler.scheduled-time>\", \"execution_id\": \"<aws.scheduler.execution-id>\"}",
+          "RetryPolicy": {
+            "MaximumEventAgeInSeconds": 3600,
+            "MaximumRetryAttempts": 0
+          },
+          "DeadLetterConfig": {
+            "Arn": {
+              "Fn::GetAtt": [
+                "ScheduleDLQ",
+                "Arn"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "Database": {
+      "Type": "AWS::Glue::Database",
+      "Properties": {
+        "CatalogId": {
+          "Ref": "AWS::AccountId"
+        },
+        "DatabaseInput": {
+          "Name": "commodity_intelligence",
+          "Description": "Private, validated commodity snapshots"
+        }
+      }
+    },
+    "SilverTable": {
+      "Type": "AWS::Glue::Table",
+      "Properties": {
+        "CatalogId": {
+          "Ref": "AWS::AccountId"
+        },
+        "DatabaseName": {
+          "Ref": "Database"
+        },
+        "TableInput": {
+          "Name": "commodity_silver",
+          "TableType": "EXTERNAL_TABLE",
+          "Parameters": {
+            "classification": "parquet",
+            "EXTERNAL": "TRUE"
+          },
+          "PartitionKeys": [
+            {
+              "Name": "snapshot_id",
+              "Type": "string"
+            }
+          ],
+          "StorageDescriptor": {
+            "Columns": [
+              {
+                "Name": "observation_date",
+                "Type": "timestamp"
+              },
+              {
+                "Name": "commodity",
+                "Type": "string"
+              },
+              {
+                "Name": "series_id",
+                "Type": "string"
+              },
+              {
+                "Name": "category",
+                "Type": "string"
+              },
+              {
+                "Name": "price",
+                "Type": "double"
+              },
+              {
+                "Name": "currency",
+                "Type": "string"
+              },
+              {
+                "Name": "unit",
+                "Type": "string"
+              },
+              {
+                "Name": "source",
+                "Type": "string"
+              },
+              {
+                "Name": "vintage_start",
+                "Type": "timestamp"
+              },
+              {
+                "Name": "vintage_end",
+                "Type": "timestamp"
+              },
+              {
+                "Name": "ingested_at",
+                "Type": "timestamp"
+              },
+              {
+                "Name": "run_id",
+                "Type": "string"
+              }
+            ],
+            "Location": {
+              "Fn::Sub": "s3://${DataBucket}/silver/"
+            },
+            "InputFormat": "org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat",
+            "OutputFormat": "org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat",
+            "SerdeInfo": {
+              "SerializationLibrary": "org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe"
+            }
+          }
+        }
+      }
+    },
+    "GoldTable": {
+      "Type": "AWS::Glue::Table",
+      "Properties": {
+        "CatalogId": {
+          "Ref": "AWS::AccountId"
+        },
+        "DatabaseName": {
+          "Ref": "Database"
+        },
+        "TableInput": {
+          "Name": "commodity_gold",
+          "TableType": "EXTERNAL_TABLE",
+          "Parameters": {
+            "classification": "parquet",
+            "EXTERNAL": "TRUE"
+          },
+          "PartitionKeys": [
+            {
+              "Name": "snapshot_id",
+              "Type": "string"
+            }
+          ],
+          "StorageDescriptor": {
+            "Columns": [
+              {
+                "Name": "observation_date",
+                "Type": "timestamp"
+              },
+              {
+                "Name": "commodity",
+                "Type": "string"
+              },
+              {
+                "Name": "series_id",
+                "Type": "string"
+              },
+              {
+                "Name": "category",
+                "Type": "string"
+              },
+              {
+                "Name": "price",
+                "Type": "double"
+              },
+              {
+                "Name": "currency",
+                "Type": "string"
+              },
+              {
+                "Name": "unit",
+                "Type": "string"
+              },
+              {
+                "Name": "source",
+                "Type": "string"
+              },
+              {
+                "Name": "run_id",
+                "Type": "string"
+              },
+              {
+                "Name": "mom_pct",
+                "Type": "double"
+              },
+              {
+                "Name": "yoy_pct",
+                "Type": "double"
+              },
+              {
+                "Name": "price_index",
+                "Type": "double"
+              },
+              {
+                "Name": "moving_average_12m",
+                "Type": "double"
+              },
+              {
+                "Name": "volatility_12m_pct",
+                "Type": "double"
+              }
+            ],
+            "Location": {
+              "Fn::Sub": "s3://${DataBucket}/gold/"
+            },
+            "InputFormat": "org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat",
+            "OutputFormat": "org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat",
+            "SerdeInfo": {
+              "SerializationLibrary": "org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe"
+            }
+          }
+        }
+      }
+    },
+    "Workgroup": {
+      "Type": "AWS::Athena::WorkGroup",
+      "Properties": {
+        "Name": "commodity-executive",
+        "State": "ENABLED",
+        "RecursiveDeleteOption": false,
+        "WorkGroupConfiguration": {
+          "EnforceWorkGroupConfiguration": true,
+          "PublishCloudWatchMetricsEnabled": true,
+          "BytesScannedCutoffPerQuery": 104857600,
+          "EngineVersion": {
+            "SelectedEngineVersion": "Athena engine version 3"
+          },
+          "ResultConfiguration": {
+            "OutputLocation": {
+              "Fn::Sub": "s3://${DataBucket}/athena-results/"
+            },
+            "ExpectedBucketOwner": {
+              "Ref": "AWS::AccountId"
+            },
+            "EncryptionConfiguration": {
+              "EncryptionOption": "SSE_S3"
+            }
+          }
+        }
+      }
+    },
+    "ExecutionErrors": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "commodity-executionerrors",
+        "AlarmDescription": "ExecutionErrors for commodity pipeline",
+        "Namespace": "AWS/Lambda",
+        "MetricName": "Errors",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "Pipeline"
+            }
+          }
+        ],
+        "Statistic": "Sum",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "Threshold": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "TreatMissingData": "notBreaching",
+        "AlarmActions": [
+          {
+            "Ref": "Alerts"
+          }
+        ]
+      }
+    },
+    "Throttles": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "commodity-throttles",
+        "AlarmDescription": "Throttles for commodity pipeline",
+        "Namespace": "AWS/Lambda",
+        "MetricName": "Throttles",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "Pipeline"
+            }
+          }
+        ],
+        "Statistic": "Sum",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "Threshold": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "TreatMissingData": "notBreaching",
+        "AlarmActions": [
+          {
+            "Ref": "Alerts"
+          }
+        ]
+      }
+    },
+    "SlowExecution": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "commodity-slowexecution",
+        "AlarmDescription": "SlowExecution for commodity pipeline",
+        "Namespace": "AWS/Lambda",
+        "MetricName": "Duration",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "Pipeline"
+            }
+          }
+        ],
+        "Statistic": "Maximum",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "Threshold": 540000,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "TreatMissingData": "notBreaching",
+        "AlarmActions": [
+          {
+            "Ref": "Alerts"
+          }
+        ]
+      }
+    },
+    "DroppedEvents": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "commodity-droppedevents",
+        "AlarmDescription": "DroppedEvents for commodity pipeline",
+        "Namespace": "AWS/Lambda",
+        "MetricName": "AsyncEventsDropped",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "Pipeline"
+            }
+          }
+        ],
+        "Statistic": "Sum",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "Threshold": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "TreatMissingData": "notBreaching",
+        "AlarmActions": [
+          {
+            "Ref": "Alerts"
+          }
+        ]
+      }
+    },
+    "DestinationErrors": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "commodity-destinationerrors",
+        "AlarmDescription": "DestinationErrors for commodity pipeline",
+        "Namespace": "AWS/Lambda",
+        "MetricName": "DestinationDeliveryFailures",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "Pipeline"
+            }
+          }
+        ],
+        "Statistic": "Sum",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "Threshold": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "TreatMissingData": "notBreaching",
+        "AlarmActions": [
+          {
+            "Ref": "Alerts"
+          }
+        ]
+      }
+    },
+    "ScheduleDeliveryFailure": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "commodity-scheduledeliveryfailure",
+        "AlarmDescription": "ScheduleDeliveryFailure for commodity pipeline",
+        "Namespace": "AWS/SQS",
+        "MetricName": "ApproximateNumberOfMessagesVisible",
+        "Dimensions": [
+          {
+            "Name": "QueueName",
+            "Value": {
+              "Fn::GetAtt": [
+                "ScheduleDLQ",
+                "QueueName"
+              ]
+            }
+          }
+        ],
+        "Statistic": "Maximum",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "Threshold": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "TreatMissingData": "notBreaching",
+        "AlarmActions": [
+          {
+            "Ref": "Alerts"
+          }
+        ]
+      }
+    },
+    "MissingSuccess": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "commodity-missingsuccess",
+        "AlarmDescription": "No published success in five daily periods; expected refresh Monday/Thursday 08:00 Perth",
+        "Namespace": "CommodityIntelligence",
+        "MetricName": "PipelineSuccess",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "Pipeline"
+            }
+          }
+        ],
+        "Statistic": "Sum",
+        "Period": 86400,
+        "EvaluationPeriods": 5,
+        "Threshold": 1,
+        "ComparisonOperator": "LessThanThreshold",
+        "TreatMissingData": "breaching",
+        "AlarmActions": [
+          {
+            "Ref": "Alerts"
+          }
+        ],
+        "DatapointsToAlarm": 5,
+        "ActionsEnabled": {
+          "Fn::If": [
+            "ScheduleEnabled",
+            true,
+            false
+          ]
+        }
+      }
+    },
+    "AnalystPolicy": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "Read private commodity datasets and query only the capped Athena workgroup; not automatically attached",
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": [
+                "athena:StartQueryExecution",
+                "athena:GetQueryExecution",
+                "athena:GetQueryResults",
+                "athena:StopQueryExecution",
+                "athena:GetWorkGroup"
+              ],
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:athena:${AWS::Region}:${AWS::AccountId}:workgroup/commodity-executive"
+                }
+              ]
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "glue:GetDatabase",
+                "glue:GetTable",
+                "glue:GetPartitions",
+                "glue:GetPartition"
+              ],
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:catalog"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:database/commodity_intelligence"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:table/commodity_intelligence/commodity_silver"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:table/commodity_intelligence/commodity_gold"
+                }
+              ]
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "s3:GetBucketLocation"
+              ],
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}"
+                }
+              ]
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "s3:ListBucket"
+              ],
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}"
+                }
+              ],
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": [
+                    "silver/*",
+                    "gold/*",
+                    "reports/*",
+                    "athena-results/*"
+                  ]
+                }
+              }
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "s3:GetObject"
+              ],
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/silver/*"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/gold/*"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/reports/*"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/athena-results/*"
+                }
+              ]
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "s3:PutObject",
+                "s3:AbortMultipartUpload",
+                "s3:ListMultipartUploadParts"
+              ],
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${DataBucket}/athena-results/*"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "FunctionName": {
+      "Value": {
+        "Ref": "Pipeline"
+      }
+    },
+    "WorkgroupName": {
+      "Value": {
+        "Ref": "Workgroup"
+      }
+    },
+    "AlertTopicArn": {
+      "Value": {
+        "Ref": "Alerts"
+      }
+    },
+    "AnalystPolicyArn": {
+      "Value": {
+        "Ref": "AnalystPolicy"
+      }
+    }
+  }
+}

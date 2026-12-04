@@ -1,0 +1,32 @@
+flowchart TB
+  FRED["FRED / IMF monthly commodity series"]
+  subgraph AWS["Private AWS account · Sydney · Free Plan"]
+    Schedule["EventBridge Scheduler\nMon + Thu · 08:00 Perth"]
+    Role["Scoped scheduler role"]
+    Lambda["Lambda · Python 3.12 ARM64\nBronze → Silver → 32 checks → SQL Gold"]
+    Secret["SSM SecureString\nFRED key · runtime retrieval"]
+    Scratch["Isolated /tmp workspace\nSubprocess import path preserved"]
+    S3["Private encrypted S3\nImmutable run-scoped snapshots\nCompletion manifest published last"]
+    Catalog["Glue Data Catalog\nSilver + Gold · completed partitions only"]
+    Athena["Athena engine v3\nOne snapshot per query\n100 MiB per-query cap"]
+    Logs["CloudWatch\n14-day logs · 7 alarms\n5-day success heartbeat"]
+    SNS["SNS · confirmed email alerts"]
+    DLQ["Encrypted SQS DLQ\nScheduler delivery failures"]
+  end
+  Dashboard["Private local executive dashboard\nShared-baseline indices · units · risk\nSaved snapshot; no public hosting"]
+  Source["Private GitHub-ready source archive\nSynthetic fixtures · hash-locked wheels\nNo secrets or real datasets"]
+  Schedule --> Role --> Lambda
+  FRED -->|TLS API fetch| Lambda
+  Secret -->|decrypt in memory| Lambda
+  Lambda --- Scratch
+  Lambda -->|hash verification + conditional writes| S3
+  S3 -->|complete manifest gate| Catalog
+  Catalog --> Athena
+  S3 --> Athena
+  S3 -->|verified private JSON export| Dashboard
+  Lambda --> Logs
+  Logs --> SNS
+  Lambda -->|asynchronous failure record| SNS
+  Schedule -->|delivery failure| DLQ
+  DLQ --> Logs
+  Source -.->|reviewed infrastructure and code| Lambda
